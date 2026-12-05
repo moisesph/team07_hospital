@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 
 import { auth, isEnabledOAuthProvider, signIn, signOut } from "./auth";
 import { rememberSignUpRole } from "./auth-cookies";
+import { getCurrentUser } from "./current-user";
 import {
+  patientProfileSchema,
   signInSchema,
   signUpRoleSchema,
   signUpSchema,
@@ -14,12 +16,21 @@ import {
   toFieldErrors,
   type FieldErrors,
 } from "./schemas";
-import { createPasswordUser } from "./users";
+import {
+  createPasswordUser,
+  createPatientRecordForUser,
+  getUserById,
+} from "./users";
 
 export type AuthFormValues = {
   name?: string;
   email?: string;
   role?: string;
+  hospitalId?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  phone?: string;
+  bloodType?: string;
 };
 
 export type AuthFormState = {
@@ -42,6 +53,11 @@ function keptValues(formData: FormData): AuthFormValues {
     name: textValue(formData, "name"),
     email: textValue(formData, "email"),
     role: textValue(formData, "role"),
+    hospitalId: textValue(formData, "hospitalId"),
+    dateOfBirth: textValue(formData, "dateOfBirth"),
+    gender: textValue(formData, "gender"),
+    phone: textValue(formData, "phone"),
+    bloodType: textValue(formData, "bloodType"),
   };
 }
 
@@ -113,7 +129,13 @@ export async function signUpAction(
 
     await rememberSignUpRole(role.data);
 
-    return startOAuth(provider, AFTER_SIGN_UP_PATH, values);
+    return startOAuth(
+      provider,
+      role.data === "patient"
+        ? "/complete-patient-profile"
+        : AFTER_SIGN_UP_PATH,
+      values,
+    );
   }
 
   const parsed = signUpSchema.safeParse({
@@ -122,6 +144,11 @@ export async function signUpAction(
     password: textValue(formData, "password") ?? "",
     confirmPassword: textValue(formData, "confirmPassword") ?? "",
     role: values.role ?? "",
+    hospitalId: values.hospitalId ?? "",
+    dateOfBirth: values.dateOfBirth ?? "",
+    gender: values.gender ?? "",
+    phone: values.phone ?? "",
+    bloodType: values.bloodType ?? "",
   });
 
   if (!parsed.success) {
@@ -154,6 +181,49 @@ export async function signUpAction(
   }
 
   return {};
+}
+
+export async function completePatientProfileAction(
+  _previousState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?callbackUrl=/complete-patient-profile");
+  }
+
+  if (user.role !== "patient") {
+    redirect("/account");
+  }
+
+  if (user.patientId) {
+    redirect("/delivery-tracking");
+  }
+
+  const values = keptValues(formData);
+  const parsed = patientProfileSchema.safeParse(values);
+
+  if (!parsed.success) {
+    return { values, fieldErrors: toFieldErrors(parsed.error) };
+  }
+
+  const patientId = await createPatientRecordForUser(user, parsed.data);
+
+  if (!patientId) {
+    const updatedUser = await getUserById(user.id);
+
+    if (updatedUser?.patientId) {
+      redirect("/delivery-tracking");
+    }
+
+    return {
+      values,
+      formError: "Unable to complete your patient profile. Please try again.",
+    };
+  }
+
+  redirect("/delivery-tracking");
 }
 
 export async function signOutAction(): Promise<void> {

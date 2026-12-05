@@ -6,8 +6,11 @@ import { Suspense } from "react";
 import SignUpForm from "../../components/auth/SignUpForm";
 import { ButtonStyles } from "../../components/ui/Button";
 import { InputStyles } from "../../components/ui/Input";
+import { SelectStyles } from "../../components/ui/Select";
+import { SignUpSkeleton } from "../../components/ui/Skeletons";
 import { getOAuthProviderOptions } from "../../lib/auth/auth";
 import { getAuthErrorMessage } from "../../lib/auth/error-messages";
+import { getHospitals } from "../../lib/hospitals-db";
 
 export const metadata: Metadata = {
   title: "Create Account",
@@ -29,12 +32,19 @@ interface SignUpPageProps {
 }
 
 async function SignUpContent({ searchParams }: SignUpPageProps) {
-  const { error } = await searchParams;
+  const [{ error }, hospitals] = await Promise.all([
+    searchParams,
+    getHospitals(),
+  ]);
+  const yesterday = new Date();
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
 
   return (
     <SignUpForm
       providers={getOAuthProviderOptions()}
       errorMessage={getAuthErrorMessage(Array.isArray(error) ? error[0] : error)}
+      hospitals={hospitals}
+      maxBirthDate={yesterday.toISOString().slice(0, 10)}
     />
   );
 }
@@ -43,13 +53,14 @@ export default function SignUpPage({ searchParams }: SignUpPageProps) {
   return (
     <>
       <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-16">
-        <Suspense fallback={<p role="status">Loading sign-up…</p>}>
+        <Suspense fallback={<SignUpSkeleton />}>
           <SignUpContent searchParams={searchParams} />
         </Suspense>
       </div>
 
       <ButtonStyles />
       <InputStyles />
+      <SelectStyles />
     </>
   );
 }

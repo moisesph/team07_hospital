@@ -3,9 +3,16 @@
 import "server-only";
 
 import { compare, hash } from "bcryptjs";
+import { randomUUID } from "node:crypto";
 
 import { getDb } from "../db";
-import { roleForSignUp, type SignUpRole, type UserRole } from "./schemas";
+import {
+  roleForSignUp,
+  type PatientProfileInput,
+  type SignUpInput,
+  type SignUpRole,
+  type UserRole,
+} from "./schemas";
 
 export interface AppUser {
   id: string;
@@ -54,6 +61,19 @@ function mapUser(row: UserRow): AppUser {
     patientId: row.patient_id,
     specialistId: row.specialist_id,
   };
+}
+
+function patientNameParts(name: string): {
+  firstName: string;
+  lastName: string;
+} {
+  const [firstName, ...lastNameParts] = name.trim().split(/\s+/);
+
+  if (!firstName) {
+    throw new Error("A patient name is required.");
+  }
+
+  return { firstName, lastName: lastNameParts.join(" ") };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -136,21 +156,58 @@ export async function verifyPasswordLogin(
   return row?.password_hash && passwordMatches ? mapUser(row) : null;
 }
 
-export async function createPasswordUser(input: {
-  name: string;
-  email: string;
-  password: string;
-  role: SignUpRole;
-}): Promise<CreatePasswordUserResult> {
+export async function createPasswordUser(
+  input: SignUpInput,
+): Promise<CreatePasswordUserResult> {
   const passwordHash = await hash(input.password, BCRYPT_ROUNDS);
 
   try {
-    const rows = await getDb().query<UserRow>(
-      `INSERT INTO users (name, email, role, password_hash)
-       VALUES ($1, $2, $3, $4)
-       RETURNING ${USER_COLUMNS}`,
-      [input.name, input.email, roleForSignUp(input.role), passwordHash],
-    );
+    const role = roleForSignUp(input.role);
+    let rows: UserRow[];
+
+    if (input.role === "patient") {
+      const { firstName, lastName } = patientNameParts(input.name);
+      rows = await getDb().query<UserRow>(
+        `WITH new_patient AS (
+           INSERT INTO patients (
+             id, hospital_id, first_name, last_name, date_of_birth,
+             gender, email, phone, blood_type
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           RETURNING id
+         )
+         INSERT INTO users (name, email, role, password_hash, patient_id)
+         SELECT $10, $11, $12, $13, new_patient.id
+         FROM new_patient
+         RETURNING ${USER_COLUMNS}`,
+        [
+          randomUUID(),
+          input.hospitalId,
+          firstName,
+          lastName,
+          input.dateOfBirth,
+          input.gender,
+          input.email,
+          input.phone,
+          input.bloodType,
+          input.name,
+          input.email,
+          role,
+          passwordHash,
+        ],
+      );
+    } else {
+      rows = await getDb().query<UserRow>(
+        `INSERT INTO users (name, email, role, password_hash)
+         VALUES ($1, $2, $3, $4)
+         RETURNING ${USER_COLUMNS}`,
+        [input.name, input.email, role, passwordHash],
+      );
+    }
+
+    if (!rows[0]) {
+      throw new Error("The new user was not returned after insertion.");
+    }
 
     return { ok: true, user: mapUser(rows[0]) };
   } catch (error) {
@@ -160,6 +217,51 @@ export async function createPasswordUser(input: {
 
     throw error;
   }
+}
+
+export async function createPatientRecordForUser(
+  user: Pick<AppUser, "id" | "name">,
+  profile: PatientProfileInput,
+): Promise<string | null> {
+  const { firstName, lastName } = patientNameParts(user.name);
+  const rows = await getDb().query<{ patient_id: string }>(
+    `WITH eligible_user AS MATERIALIZED (
+       SELECT id, email
+       FROM users
+       WHERE id = $1 AND role = 'patient' AND patient_id IS NULL
+       FOR UPDATE
+     ),
+     new_patient AS (
+       INSERT INTO patients (
+         id, hospital_id, first_name, last_name, date_of_birth,
+         gender, email, phone, blood_type
+       )
+       SELECT $2, $3, $4, $5, $6, $7, eligible_user.email, $8, $9
+       FROM eligible_user
+       RETURNING id
+     ),
+     linked_user AS (
+       UPDATE users AS target
+       SET patient_id = new_patient.id
+       FROM eligible_user, new_patient
+       WHERE target.id = eligible_user.id
+       RETURNING target.patient_id
+     )
+     SELECT patient_id FROM linked_user`,
+    [
+      user.id,
+      randomUUID(),
+      profile.hospitalId,
+      firstName,
+      lastName,
+      profile.dateOfBirth,
+      profile.gender,
+      profile.phone,
+      profile.bloodType,
+    ],
+  );
+
+  return rows[0]?.patient_id ?? null;
 }
 
 /** Used by Auth.js when someone creates an account with Google, GitHub, or Facebook. */

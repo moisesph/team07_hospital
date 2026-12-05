@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { DeliveryTracker } from "../../components/DeliveryTracker";
+import { getCurrentUser } from "../../lib/auth/current-user";
 import { getSignedInPatientSession } from "../../lib/auth/session";
 import { getDeliveryRequestsForPatient } from "../../lib/deliveries";
 import { getHospitals } from "../../lib/hospitals-db";
@@ -21,6 +23,12 @@ export const metadata: Metadata = {
 };
 
 export default async function DeliveryTrackingPage() {
+  const user = await getCurrentUser();
+
+  if (user?.role === "patient" && !user.patientId) {
+    redirect("/complete-patient-profile");
+  }
+
   const session = await getSignedInPatientSession();
   const [deliveries, hospitals, medicines] = await Promise.all([
     session?.patientId

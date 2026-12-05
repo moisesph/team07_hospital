@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { DeliveryRequestForm } from "../../../components/DeliveryRequestForm";
+import { DeliveryRequestSkeleton } from "../../../components/ui/Skeletons";
+import { getCurrentUser } from "../../../lib/auth/current-user";
 import { getSignedInPatientSession } from "../../../lib/auth/session";
 import { getHospitals } from "../../../lib/hospitals-db";
 import { getMedicines } from "../../../lib/medicines";
@@ -24,9 +27,15 @@ interface NewDeliveryRequestPageProps {
   searchParams: Promise<{ medicineId?: string; qty?: string }>;
 }
 
-export default async function NewDeliveryRequestPage({
+async function NewDeliveryRequestContent({
   searchParams,
 }: NewDeliveryRequestPageProps) {
+  const user = await getCurrentUser();
+
+  if (user?.role === "patient" && !user.patientId) {
+    redirect("/complete-patient-profile");
+  }
+
   const session = await getSignedInPatientSession();
 
   if (!session) {
@@ -50,5 +59,15 @@ export default async function NewDeliveryRequestPage({
       initialMedicineId={resolvedParams.medicineId}
       initialQuantity={Number.isNaN(parsedQty) ? 1 : parsedQty}
     />
+  );
+}
+
+export default function NewDeliveryRequestPage({
+  searchParams,
+}: NewDeliveryRequestPageProps) {
+  return (
+    <Suspense fallback={<DeliveryRequestSkeleton />}>
+      <NewDeliveryRequestContent searchParams={searchParams} />
+    </Suspense>
   );
 }

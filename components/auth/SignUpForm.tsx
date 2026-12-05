@@ -2,18 +2,22 @@
 // components/auth/SignUpForm.tsx
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { signUpAction, type AuthFormState } from "../../lib/auth/actions";
 import type { OAuthProviderOption } from "../../lib/auth/auth";
+import type { Hospital } from "../../lib/types";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 import AuthCard from "./AuthCard";
 import OAuthButtons from "./OAuthButtons";
+import PatientProfileFields from "./PatientProfileFields";
 
 interface SignUpFormProps {
   providers: OAuthProviderOption[];
   errorMessage: string | null;
+  hospitals: Hospital[];
+  maxBirthDate: string;
 }
 
 const ROLE_OPTIONS = [
@@ -31,11 +35,17 @@ const ROLE_OPTIONS = [
 
 const initialState: AuthFormState = {};
 
-export default function SignUpForm({ providers, errorMessage }: SignUpFormProps) {
+export default function SignUpForm({
+  providers,
+  errorMessage,
+  hospitals,
+  maxBirthDate,
+}: SignUpFormProps) {
   const [state, formAction, isPending] = useActionState(
     signUpAction,
     initialState,
   );
+  const [selectedRole, setSelectedRole] = useState(state.values?.role ?? "");
   const roleError = state.fieldErrors?.role;
 
   return (
@@ -76,7 +86,8 @@ export default function SignUpForm({ providers, errorMessage }: SignUpFormProps)
                   name="role"
                   value={option.value}
                   required
-                  defaultChecked={state.values?.role === option.value}
+                  checked={selectedRole === option.value}
+                  onChange={() => setSelectedRole(option.value)}
                   className="mt-1 accent-(--color-primary)"
                 />
                 <span>
@@ -141,6 +152,22 @@ export default function SignUpForm({ providers, errorMessage }: SignUpFormProps)
           required
           errorMessage={state.fieldErrors?.confirmPassword}
         />
+
+        {selectedRole === "patient" ? (
+          <div className="grid gap-4">
+            <p className="m-0 text-sm text-(--color-muted)">
+              Patient details are required to access delivery and patient
+              services. OAuth sign-ups will complete these details after
+              signing in.
+            </p>
+            <PatientProfileFields
+              hospitals={hospitals}
+              maxBirthDate={maxBirthDate}
+              fieldErrors={state.fieldErrors}
+              values={state.values}
+            />
+          </div>
+        ) : null}
 
         <Button type="submit" disabled={isPending}>
           {isPending ? "Creating account…" : "Create account"}

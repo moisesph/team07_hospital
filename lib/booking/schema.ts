@@ -85,6 +85,17 @@ export function isValidIsoDate(value: string): boolean {
   );
 }
 
+export function isValidPhoneNumber(value: string): boolean {
+  const digits = value.replace(/\D/g, "");
+
+  return (
+    value.length <= 30 &&
+    /^[+0-9().\-\s]+$/.test(value) &&
+    digits.length >= 7 &&
+    digits.length <= 15
+  );
+}
+
 export function parseBookingInput(value: unknown): BookingInputResult {
   if (!isRecord(value)) {
     return {
@@ -169,17 +180,9 @@ export function parseBookingInput(value: unknown): BookingInputResult {
   }
 
   const contactPhone = data.contactPhone;
-  if (contactPhone) {
-    const digits = contactPhone.replace(/\D/g, "");
-    if (
-      contactPhone.length > 30 ||
-      !/^[+0-9().\-\s]+$/.test(contactPhone) ||
-      digits.length < 7 ||
-      digits.length > 15
-    ) {
-      errors.contactPhone =
-        "Enter a valid phone number or leave this optional field blank.";
-    }
+  if (contactPhone && !isValidPhoneNumber(contactPhone)) {
+    errors.contactPhone =
+      "Enter a valid phone number or leave this optional field blank.";
   }
 
   const reason = data.reason.trim();

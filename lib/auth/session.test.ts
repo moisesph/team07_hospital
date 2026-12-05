@@ -62,7 +62,7 @@ describe("patient session helpers", () => {
     });
   });
 
-  it("keeps the linked-patient requirement for services that need a patient record", async () => {
+  it("accepts a patient with a linked record and rejects one without", async () => {
     getCurrentUser.mockResolvedValue(user());
 
     await expect(getSignedInPatientSession()).resolves.toBeNull();

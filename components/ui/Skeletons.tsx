@@ -367,3 +367,121 @@ export function AvailabilitySlotsSkeleton() {
     </SkeletonRegion>
   );
 }
+
+export function PatientProfileSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading…"
+      className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-16"
+    >
+      <div
+        aria-hidden="true"
+        className="rounded-(--radius-section) border border-(--color-border) bg-(--color-surface) p-6 shadow-(--shadow-section) sm:p-10"
+      >
+        <SkeletonBlock className="h-3 w-40" />
+        <SkeletonBlock className="mt-4 h-8 w-3/5" />
+        <SkeletonBlock className="mt-3 h-4 w-4/5" />
+        <div className="mt-6 grid gap-4">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div className="grid gap-2" key={index}>
+              <SkeletonBlock className="h-4 w-28" />
+              <SkeletonBlock className="h-11 w-full" />
+            </div>
+          ))}
+          <SkeletonBlock className="h-11 w-full" />
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+export function SignUpSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading…"
+      className="rounded-(--radius-section) border border-(--color-border) bg-(--color-surface) p-6 shadow-(--shadow-section) sm:p-10"
+    >
+      <div aria-hidden="true">
+        <SkeletonBlock className="h-3 w-40" />
+        <SkeletonBlock className="mt-4 h-8 w-2/5" />
+        <SkeletonBlock className="mt-3 h-4 w-3/4" />
+        <div className="mt-6 grid gap-4">
+          <SkeletonBlock className="h-4 w-20" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            {Array.from({ length: 2 }, (_, index) => (
+              <div
+                className="grid gap-3 rounded-(--radius-control) border border-(--color-border) p-4"
+                key={index}
+              >
+                <SkeletonBlock className="h-4 w-1/2" />
+                <SkeletonBlock className="h-3 w-4/5" />
+              </div>
+            ))}
+          </div>
+          {Array.from({ length: 4 }, (_, index) => (
+            <div className="grid gap-2" key={index}>
+              <SkeletonBlock className="h-4 w-28" />
+              <SkeletonBlock className="h-11 w-full" />
+            </div>
+          ))}
+          <SkeletonBlock className="h-11 w-full" />
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+export function DeliveryRequestSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading…"
+      className="mx-auto w-full max-w-[780px] px-4 py-8 pb-12"
+    >
+      <div aria-hidden="true">
+        <SkeletonBlock className="h-3 w-40" />
+        <SkeletonBlock className="mt-3 h-8 w-3/5" />
+        <SkeletonBlock className="mt-3 h-4 w-full" />
+        <SkeletonBlock className="mt-2 h-4 w-4/5" />
+        <div className="mt-6 grid gap-6 rounded-2xl border border-(--color-border) bg-(--color-surface) p-6">
+          <div className="grid gap-4">
+            <SkeletonBlock className="h-6 w-3/5" />
+            <div className="grid gap-2">
+              <SkeletonBlock className="h-4 w-48" />
+              <SkeletonBlock className="h-11 w-full" />
+            </div>
+            <div className="grid gap-3 rounded-xl border border-(--color-border) bg-(--color-background) p-4 sm:grid-cols-[minmax(0,1fr)_90px_auto]">
+              <div className="grid gap-2">
+                <SkeletonBlock className="h-4 w-32" />
+                <SkeletonBlock className="h-11 w-full" />
+              </div>
+              <div className="grid gap-2">
+                <SkeletonBlock className="h-4 w-12" />
+                <SkeletonBlock className="h-11 w-full" />
+              </div>
+              <SkeletonBlock className="h-11 w-20 self-end" />
+            </div>
+            <div className="flex flex-wrap justify-between gap-3">
+              <SkeletonBlock className="h-11 w-52" />
+              <SkeletonBlock className="h-5 w-40" />
+            </div>
+          </div>
+          <div className="grid gap-4">
+            <SkeletonBlock className="h-6 w-2/3" />
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="grid gap-2" key={index}>
+                <SkeletonBlock className="h-4 w-44" />
+                <SkeletonBlock
+                  className={index === 2 ? "h-20 w-full" : "h-11 w-full"}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap justify-end gap-3">
+            <SkeletonBlock className="h-11 w-48" />
+            <SkeletonBlock className="h-11 w-56" />
+          </div>
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}

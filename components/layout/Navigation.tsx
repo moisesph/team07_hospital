@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const navigationItems = [
+export const navigationItems = [
   {
     label: "Home",
     href: "/",
@@ -33,7 +33,7 @@ const navigationItems = [
   },
   {
     label: "Orders",
-    href: "/orders",
+    href: "/delivery-tracking",
     icon: "delivery",
   },
 ] as const;

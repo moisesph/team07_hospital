@@ -6,7 +6,8 @@ import { linkProviderAction, signOutAction } from "../../lib/auth/actions";
 import type { OAuthProviderOption } from "../../lib/auth/auth";
 import type { UserRole } from "../../lib/auth/schemas";
 import type { AppUser } from "../../lib/auth/users";
-import Button from "../ui/Button";
+import type { Patient } from "../../lib/types";
+import Button, { ButtonLink } from "../ui/Button";
 import AuthCard from "./AuthCard";
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -19,6 +20,8 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 interface AccountPanelProps {
   user: AppUser;
+  patient: Patient | null;
+  hospitalName: string | null;
   providers: OAuthProviderOption[];
   linkedProviders: string[];
   successMessage: string | null;
@@ -28,17 +31,34 @@ interface AccountPanelProps {
 /** Shows the signed-in user's profile, sign-in options, and Sign out. */
 export default function AccountPanel({
   user,
+  patient,
+  hospitalName,
   providers,
   linkedProviders,
   successMessage,
   errorMessage,
 }: AccountPanelProps) {
   const linked = new Set(linkedProviders);
-  const details = [
+  const details: Array<{ label: string; value: string }> = [
     { label: "Name", value: user.name },
     { label: "Email", value: user.email },
     { label: "Role", value: ROLE_LABELS[user.role] },
   ];
+
+  if (user.role === "patient" && patient) {
+    details.push(
+      { label: "First name", value: patient.firstName },
+      { label: "Last name", value: patient.lastName },
+      { label: "Date of birth", value: patient.dateOfBirth },
+      {
+        label: "Gender",
+        value: patient.gender === "female" ? "Female" : "Male",
+      },
+      { label: "Phone", value: patient.phone },
+      { label: "Blood type", value: patient.bloodType },
+      { label: "Hospital", value: hospitalName ?? patient.hospitalId },
+    );
+  }
 
   return (
     <AuthCard
@@ -94,6 +114,14 @@ export default function AccountPanel({
           </div>
         ))}
       </dl>
+
+      {user.role === "patient" && patient ? (
+        <div className="mt-6">
+          <ButtonLink href="/account/edit" variant="secondary">
+            Edit personal information
+          </ButtonLink>
+        </div>
+      ) : null}
 
       {providers.length > 0 ? (
         <section

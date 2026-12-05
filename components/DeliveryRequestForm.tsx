@@ -573,11 +573,16 @@ export function DeliveryRequestForm({
         }
         .delivery-input {
           width: 100%;
+          height: 44px;
           padding: 0.65rem 0.8rem;
           border-radius: 10px;
           border: 1px solid var(--color-border);
           font: inherit;
           background: var(--color-surface);
+        }
+        .delivery-input:where(textarea) {
+          height: auto;
+          min-height: 120px;
         }
         .delivery-input--error {
           border-color: var(--color-danger);

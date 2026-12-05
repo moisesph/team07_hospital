@@ -85,6 +85,16 @@ export const patientProfileSchema = z.object({
 
 export type PatientProfileInput = z.infer<typeof patientProfileSchema>;
 
+export const patientAccountSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+  firstName: nameSchema,
+  lastName: nameSchema,
+  ...patientProfileSchema.shape,
+});
+
+export type PatientAccountInput = z.infer<typeof patientAccountSchema>;
+
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Enter your password.").max(1024),

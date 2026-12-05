@@ -746,6 +746,10 @@ export function DeliveryTracker({
           font-family: inherit;
         }
 
+        .delivery-form-card .tracking-input {
+          flex: 0 0 44px;
+        }
+
         .tracking-input:focus {
           outline: 2px solid var(--color-primary);
           outline-offset: 1px;

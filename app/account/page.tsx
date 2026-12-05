@@ -11,6 +11,8 @@ import { getOAuthProviderOptions } from "../../lib/auth/auth";
 import { getCurrentUser } from "../../lib/auth/current-user";
 import { getAuthErrorMessage } from "../../lib/auth/error-messages";
 import { getLinkedProviders } from "../../lib/auth/users";
+import { getPatientById } from "../../lib/patients";
+import { getHospitalById } from "../../lib/hospitals-db";
 
 export const metadata: Metadata = {
   title: "My Account",
@@ -30,6 +32,7 @@ export const metadata: Metadata = {
 interface AccountPageProps {
   searchParams: Promise<{
     linked?: string | string[];
+    updated?: string | string[];
     error?: string | string[];
   }>;
 }
@@ -45,18 +48,28 @@ async function AccountContent({ searchParams }: AccountPageProps) {
     redirect("/login?callbackUrl=/account");
   }
 
-  const [query, linkedProviders] = await Promise.all([
+  const [query, linkedProviders, patient] = await Promise.all([
     searchParams,
     getLinkedProviders(user.id),
+    user.role === "patient" && user.patientId
+      ? getPatientById(user.patientId)
+      : Promise.resolve(null),
   ]);
+  const hospital = patient ? await getHospitalById(patient.hospitalId) : null;
 
   return (
     <AccountPanel
       user={user}
+      patient={patient}
+      hospitalName={hospital?.name ?? patient?.hospitalId ?? null}
       providers={getOAuthProviderOptions()}
       linkedProviders={linkedProviders}
       successMessage={
-        firstValue(query.linked) === "1" ? "Your account was connected." : null
+        firstValue(query.updated) === "1"
+          ? "Your personal information was updated."
+          : firstValue(query.linked) === "1"
+            ? "Your account was connected."
+            : null
       }
       errorMessage={getAuthErrorMessage(firstValue(query.error))}
     />

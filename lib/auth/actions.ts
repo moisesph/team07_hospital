@@ -8,6 +8,7 @@ import { auth, isEnabledOAuthProvider, signIn, signOut } from "./auth";
 import { rememberSignUpRole } from "./auth-cookies";
 import { getCurrentUser } from "./current-user";
 import {
+  patientAccountSchema,
   patientProfileSchema,
   signInSchema,
   signUpRoleSchema,
@@ -20,12 +21,15 @@ import {
   createPasswordUser,
   createPatientRecordForUser,
   getUserById,
+  updatePatientAccount,
 } from "./users";
 
 export type AuthFormValues = {
   name?: string;
   email?: string;
   role?: string;
+  firstName?: string;
+  lastName?: string;
   hospitalId?: string;
   dateOfBirth?: string;
   gender?: string;
@@ -53,6 +57,8 @@ function keptValues(formData: FormData): AuthFormValues {
     name: textValue(formData, "name"),
     email: textValue(formData, "email"),
     role: textValue(formData, "role"),
+    firstName: textValue(formData, "firstName"),
+    lastName: textValue(formData, "lastName"),
     hospitalId: textValue(formData, "hospitalId"),
     dateOfBirth: textValue(formData, "dateOfBirth"),
     gender: textValue(formData, "gender"),
@@ -224,6 +230,62 @@ export async function completePatientProfileAction(
   }
 
   redirect("/delivery-tracking");
+}
+
+export async function updatePatientAccountAction(
+  _previousState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?callbackUrl=/account/edit");
+  }
+
+  if (user.role !== "patient") {
+    redirect("/account");
+  }
+
+  if (!user.patientId) {
+    redirect("/complete-patient-profile");
+  }
+
+  const values = keptValues(formData);
+  const parsed = patientAccountSchema.safeParse({
+    name: values.name ?? "",
+    email: values.email ?? "",
+    firstName: values.firstName ?? "",
+    lastName: values.lastName ?? "",
+    hospitalId: values.hospitalId ?? "",
+    dateOfBirth: values.dateOfBirth ?? "",
+    gender: values.gender ?? "",
+    phone: values.phone ?? "",
+    bloodType: values.bloodType ?? "",
+  });
+
+  if (!parsed.success) {
+    return { values, fieldErrors: toFieldErrors(parsed.error) };
+  }
+
+  const result = await updatePatientAccount(user, parsed.data);
+
+  if (!result.ok) {
+    if (result.reason === "email-taken") {
+      return {
+        values,
+        fieldErrors: {
+          email: "An account with this email already exists. Use a different email.",
+        },
+      };
+    }
+
+    return {
+      values,
+      formError: "Unable to update your personal information. Please try again.",
+    };
+  }
+
+  redirect("/account?updated=1");
 }
 
 export async function signOutAction(): Promise<void> {

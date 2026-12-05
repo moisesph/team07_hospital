@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "../db";
 import {
   roleForSignUp,
+  type PatientAccountInput,
   type PatientProfileInput,
   type SignUpInput,
   type SignUpRole,
@@ -43,6 +44,10 @@ interface CreatedOAuthUser {
 export type CreatePasswordUserResult =
   | { ok: true; user: AppUser }
   | { ok: false; reason: "email-taken" };
+
+export type UpdatePatientAccountResult =
+  | { ok: true }
+  | { ok: false; reason: "email-taken" | "patient-not-found" };
 
 const USER_COLUMNS = "id, name, email, role, patient_id, specialist_id";
 const BCRYPT_ROUNDS = 12;
@@ -262,6 +267,67 @@ export async function createPatientRecordForUser(
   );
 
   return rows[0]?.patient_id ?? null;
+}
+
+export async function updatePatientAccount(
+  user: Pick<AppUser, "id" | "role" | "patientId">,
+  input: PatientAccountInput,
+): Promise<UpdatePatientAccountResult> {
+  if (user.role !== "patient" || !user.patientId) {
+    return { ok: false, reason: "patient-not-found" };
+  }
+
+  try {
+    const rows = await getDb().query<UserRow>(
+      `WITH eligible_user AS MATERIALIZED (
+         SELECT id, patient_id
+         FROM users
+         WHERE id = $1 AND role = 'patient' AND patient_id IS NOT NULL
+         FOR UPDATE
+       ),
+       updated_patient AS (
+         UPDATE patients AS target
+         SET hospital_id = $4,
+             first_name = $5,
+             last_name = $6,
+             date_of_birth = $7,
+             gender = $8,
+             email = $3,
+             phone = $9,
+             blood_type = $10
+         FROM eligible_user
+         WHERE target.id = eligible_user.patient_id
+         RETURNING target.id
+       )
+       UPDATE users AS target
+       SET name = $2, email = $3
+       FROM eligible_user, updated_patient
+       WHERE target.id = eligible_user.id
+       RETURNING ${USER_COLUMNS}`,
+      [
+        user.id,
+        input.name,
+        input.email,
+        input.hospitalId,
+        input.firstName,
+        input.lastName,
+        input.dateOfBirth,
+        input.gender,
+        input.phone,
+        input.bloodType,
+      ],
+    );
+
+    return rows[0]
+      ? { ok: true }
+      : { ok: false, reason: "patient-not-found" };
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return { ok: false, reason: "email-taken" };
+    }
+
+    throw error;
+  }
 }
 
 /** Used by Auth.js when someone creates an account with Google, GitHub, or Facebook. */
